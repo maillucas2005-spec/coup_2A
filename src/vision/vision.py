@@ -149,17 +149,17 @@ class TagsInfos:
         all_tab_aruco_detected=self.utilities.are_all_in_list(ids,self.table_aruco)
         if all_tab_aruco_detected!=True:
             if len(all_tab_aruco_detected)==len(self.table_aruco):
-                self.utilities.warning("***************aucun aruco de calibration non détecter /!\\***************\n") 
+                self.utilities.warning("***************aucun aruco de calibration non détecter /!\\***************\n")
                 return None
             else:
-                self.utilities.warning("\n"+"*"*60+f"\naruco de calibration non détecter: {all_tab_aruco_detected}\n"+"*"*60+"\n") 
+                self.utilities.warning("\n"+"*"*60+f"\naruco de calibration non détecter: {all_tab_aruco_detected}\n"+"*"*60+"\n")
 
         reshaped_detection=[None]*4 #4aruco sur la table
         print(ids)
         for id in range(len(detections)):
             if ids[id] in self.table_aruco:
                 reshaped_detection[ids[id]-20]=detections[id].reshape((4,2))# -20 pour mettres les ids d'aruco sur [0,3]
-        
+
         reshaped_detection=[M for M in reshaped_detection if M is not None]
         reshaped_detection=np.array(reshaped_detection).reshape((-1,2))
         sucess,rvec,tvec=cv2.solvePnP(self.creat_ref_aruco_tab(all_tab_aruco_detected if all_tab_aruco_detected != True else []).reshape((-1,3)),reshaped_detection,self.K,self.D,flags=cv2.SOLVEPNP_ITERATIVE)
@@ -169,7 +169,7 @@ class TagsInfos:
         self.cam_orientation=self.to_rad_vector(oriantation)
         return -rot.T@tvec.ravel(),oriantation
 
-    
+
     class utilities:
         def __init__(self):
             pass
@@ -183,7 +183,7 @@ class TagsInfos:
                 if e not in source:
                     not_in.append(e)
             return True if len(not_in)==0 else not_in
-        
+
         def get_rotation_matrix_matrix(self,rx,ry,rz,offx,offy,offz)->np.array:
             cx=np.cos(rx)
             cy=np.cos(ry)
@@ -212,7 +212,7 @@ class TagsInfos:
 
         def read_coefs():
             return np.load("k.npy"),np.load("D.npy")
-         
+
     class aruco_infos_:
         def __init__(self,coo:tuple,coo_im:tuple,orientation:tuple,time:int):
             self.coo_table=coo
@@ -228,21 +228,21 @@ class TagsInfos:
 
     def to_rad_vector(self,angles):
         return self.to_rad(angles[0]),self.to_rad(angles[1]),self.to_rad(angles[2])
-    
+
     def to_rad(self,angle):
         return angle*m.pi/180
 
     def crop_detection(self,coo:np._ArrayFloat_co,dim:tuple,npimage):
         croped=npimage[coo[1]:coo[1]+dim[1],coo[0]:coo[0]+dim[0]]
-        detections_old,ids,rejected=self.vi.det.detectMarkers(croped) 
+        detections_old,ids,rejected=self.vi.det.detectMarkers(croped)
         detections_corected=np.array([d+coo for d in detections_old]) #1615,1156 a (702.0, 1329.0, 428.0, 1.0) +900 -150
         return detections_corected,ids,rejected,croped
 
-    
+
     def get_aruco_pos(self,seeked_tags:tuple,image:Image.Image=None,crop_detection_coo:list=None,crop_detection_dim:list=None)->dict:
         if self.detect_mode.single_image:
             self.rawImage=image
-            self.imagenp=np.array(self.rawImage) 
+            self.imagenp=np.array(self.rawImage)
         else:
             self.imagenp=self.vi.cap.read()[1]#pour avoir les bonnes couleurs:cv2.cvtColor(self.vi.cap.read()[1],cv2.COLOR_BGR2RGB)
             cv2.waitKey(1)
@@ -251,7 +251,7 @@ class TagsInfos:
         detection_timer=timer_cl("detector") if self.detect_mode.log_timers else 0
         detections,ids,rejected,self.imagenp=(self.crop_detection(np.array(crop_detection_coo),crop_detection_dim,self.imagenp) if self.detect_mode.crop_detection else (*self.vi.det.detectMarkers(self.imagenp),self.imagenp))
         self.rawImage=Image.fromarray(self.imagenp)
-       
+
 
         if ids is None:
             self.utilities.warning("no detection")
@@ -259,7 +259,7 @@ class TagsInfos:
         detection_timer.get_dt() if self.detect_mode.log_timers else 0
 
         ids=ids.flatten().tolist()
-        
+
         temp_dic_info={}
 
         detection_timer=timer_cl("loop") if self.detect_mode.log_timers else 0
@@ -269,7 +269,7 @@ class TagsInfos:
                 if aruco_id in self.dict_aruco_real_size.keys():
                     sucess,rot,coos=cv2.solvePnP(self.corners_ref*self.dict_aruco_real_size[aruco_id],detections[i],self.K,self.D,flags=cv2.SOLVEPNP_IPPE_SQUARE)
                     self.utilities.warning("getting coos failed",sucess)
-                    
+
                     coo,angle=self.utilities().get_corrected_matrix(coos.ravel(),cv2.Rodrigues(rot)[0],*self.cam_orientation,*self.cam_pos)[:3]
                     current_aruco=self.aruco_infos_(tuple(coo.round().tolist()),detections[i],round(self.to_deg(np.atan2(angle[1,0],angle[0,0])),1),time.time())
                     if aruco_id not in temp_dic_info.keys():
@@ -291,7 +291,7 @@ class TagsInfos:
         #cv2.imshow("aruco detector",np.array(self.output_image_detections))
         return self.dict_tags_infos,self.output_image_detections
 
-    
+
     def draw_aruco_boxs(self,coos,im:Image.Image):
         ImageDraw.Draw(im).polygon(coos.flatten().tolist(),outline="red", width=8)
 
