@@ -2,3 +2,8 @@
 .helix
 tmp*
 *.pyc
+
+# KiCAD files
+*.lck
+*.kicad_prl
+.history/
